@@ -1,8 +1,8 @@
-nonFlyZone_2_x = [35, 60]
+nonFlyZone_2_x = [30, 60]
 nonFlyZone_2_y = [40, 70]
 
-areaRange_x = [-10, 100]
-areaRange_y = [-10, 100]
+areaRange_x = [-10, 110]
+areaRange_y = [-10, 110]
 
 def isflyZone(position):
 	result = True

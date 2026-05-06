@@ -8,14 +8,16 @@ from DeepQ_learning import DQN
 from isflyZone import isflyZone
 import time
 
-State = ['x', 'y']
-Action = ['down', 'right', 'up', 'down', 'left-down', 'right-up', 'left-up', 'right-down']
-userPosition = [75, 25]
+State = ['x', 'y', 'target_index']                                                          # +1 state for which target
+Action = ['down', 'right', 'up', 'left', 'left-down', 'right-up', 'left-up', 'right-down'] # fix: index 3 was 'down', should be 'left'
+userPosition1 = [85, 25]   # target 1
+userPosition2 = [100, 60]  # target 2
 
 DeepQ_model = DQN(len(State), len(Action))
-ue = UE(userPosition)
+ue1 = UE(userPosition1)
+ue2 = UE(userPosition2)
 uav = UAV()
-f, graph = plotInit(ue.position, uav.position) #plot
+f, graph = plotInit(ue1.position, uav.position, ue2.position)  # plot
 allSuccess = 0   # avoid overfitting
 islearning = True
 EPISODE = 1
@@ -31,22 +33,25 @@ while True:
     step = 0
     success = False
     uav.uavReset()
-    oldPosition = list(np.copy(uav.position))  # reset UAV position
+    currentTargetIndex = 0
+    ue = ue1
+    target1Reached = False
+    oldPosition = list(np.copy(uav.position)) + [currentTargetIndex]  # reset UAV position
 
     for i in range (MAXEPOCH):
         action = DeepQ_model.choose_action(list(np.copy(oldPosition)), epsilon)
         
-        newPosition = list(np.copy(uav.fly(action)))
+        newPosition = list(np.copy(uav.fly(action))) + [currentTargetIndex]
 
         if EPISODE <= 3 : # plot the results of the first three episodes      
-            graph.set_xdata(newPosition[0])
-            graph.set_ydata(newPosition[1])
+            graph.set_xdata([newPosition[0]])
+            graph.set_ydata([newPosition[1]])
             f.canvas.draw()
             f.canvas.flush_events()
             time.sleep(0.01)
         if EPISODE > (MAXEPISODE-3):  # plot the results of the last three episodes      
-            graph.set_xdata(newPosition[0])
-            graph.set_ydata(newPosition[1])
+            graph.set_xdata([newPosition[0]])
+            graph.set_ydata([newPosition[1]])
             f.canvas.draw()
             f.canvas.flush_events()
             time.sleep(0.1)
@@ -55,20 +60,40 @@ while True:
 
 ######### reward #########
 
-        # if distance < 10:
-            #  [TO DO]
-            # success == True
-            # terminal == True
-            
-        # if isflyZone(newPosition):
-           #  [TO DO]
-           # terminal == True
+        if distance < 10:
+            if currentTargetIndex == 0 and not target1Reached:
+                reward = 100
+                terminal = False
+                if islearning == True:
+                    DeepQ_model.store_transition(list(np.copy(oldPosition)), action, reward, list(np.copy(newPosition)))
+                target1Reached = True
+                currentTargetIndex = 1
+                ue = ue2
+                newPosition[2] = currentTargetIndex
+                oldPosition = list(np.copy(newPosition))
+                step += 1
+                continue
+            elif currentTargetIndex == 1:
+                reward = 100
+                success = True
+                terminal = True
+            else:
+                reward = -1
+                terminal = False
+        elif not isflyZone(newPosition[:2]):
+            reward = -100
+            terminal = False  # don't end episode — keep penalizing so UAV learns to avoid
+        else:
+            reward = -1
+            terminal = False
+
+        newPosition[2] = currentTargetIndex
 
 #########        #########
 
         if islearning == True:
             DeepQ_model.store_transition(list(np.copy(oldPosition)), action, reward, list(np.copy(newPosition)))
-            if step > 100 and step % 5 == 0:
+            if step > 32 and step % 5 == 0:
                 DeepQ_model.learn()
         
         if terminal == True:
@@ -97,6 +122,3 @@ while True:
 
 plt.ioff()
 plt.show()
-
-
-
